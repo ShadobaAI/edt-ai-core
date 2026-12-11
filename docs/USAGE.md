@@ -120,6 +120,65 @@ daemon не удалось исключить, повторите перезаг
 и успешная проверка окружения ещё не означают, что правила проекта заполнены.
 Подробный пример профиля и CLI — в [PROFILES.md](PROFILES.md).
 
+## Семантический поиск в EDT
+
+Установите компонент **EDT MCP Semantic Search (optional)** в EDT 2026.2 или
+новее. Адрес сервера эмбеддингов и область индексации задаются в EDT. В 1C AI Core
+указывается адрес EDT-MCP, через который агент может вызвать `semantic_search`,
+если сервер публикует этот инструмент. [Руководство EDT MCP](https://github.com/DitriXNew/EDT-MCP/blob/master/docs/semantic-search.md)
+
+### Запуск локальной модели
+
+Выполните команды в PowerShell на хосте с Docker и доступом к NVIDIA GPU.
+Для доступа к GPU из Docker Desktop в Windows требуется бэкенд WSL 2.
+[Поддержка GPU в Docker Desktop](https://docs.docker.com/desktop/features/gpu/)
+
+При создании контейнера Docker публикует порт на IP-адресе из `-p`. В примере
+это `172.22.48.1`. Если EDT подключается к Docker-хосту по его адресу
+`192.168.1.50`, замените `-p 172.22.48.1:8080:8080` на `-p 192.168.1.50:8080:8080`.
+Подставьте адрес своего Docker-хоста, доступный из EDT. [Публикация портов Docker](https://docs.docker.com/engine/network/port-publishing/)
+
+```powershell
+docker run -d --name edt-embeddings --gpus all `
+    -p 172.22.48.1:8080:8080 -v edt-models:/models -e LLAMA_CACHE=/models `
+    ghcr.io/ggml-org/llama.cpp:server-cuda `
+    --host 0.0.0.0 --port 8080 --embedding --pooling mean `
+    --device CUDA0 --n-gpu-layers all --batch-size 2048 --ubatch-size 2048 `
+    --alias PruhaNLP/USER2-1C-code `
+    --hf-repo Unimikes/USER2-1C-code-GGUF --hf-file USER2-1C-code-f16.gguf
+```
+
+При первом запуске сервер скачает модель в том `edt-models`. Для запуска уже
+созданного контейнера с теми же настройками используйте `docker start edt-embeddings`.
+[Образы llama.cpp](https://github.com/ggml-org/llama.cpp/blob/master/docs/docker.md)
+
+### Настройки EDT
+
+В настройках EDT откройте **MCP Server → Семантический поиск**. На вкладке
+**Общие** выберите **OpenAI-совместимый** (`OpenAI-compatible`), затем заполните
+вкладку **Сервер, совместимый с OpenAI** (`OpenAI-compatible server`).
+
+| Поле в EDT | Значение |
+| --- | --- |
+| URL сервера (`Endpoint URL`) | `http://172.22.48.1:8080/v1` для команды выше или `http://192.168.1.50:8080/v1` при публикации порта на `192.168.1.50`. |
+| Модель (`Model`) | `PruhaNLP/USER2-1C-code` |
+| Ключ API (`API key`) | Оставьте пустым для этого локального сервера. |
+
+Для этой модели EDT подставляет префиксы и размерности автоматически. На вкладке
+**Общие** добавьте каталоги с Markdown и Gherkin. В примере для тестов указан
+каталог `ui\features`, где лежат запускаемые сценарии Vanessa. Указывайте по одному
+каталогу на строку.
+
+| Поле в EDT | Пример пути |
+| --- | --- |
+| Папки документации | `C:\EDT\projects\kafka\adapter\adapter\docs` |
+| Папки тестов | `C:\EDT\projects\kafka\tests\ui\features` |
+
+При необходимости выберите область индексации **Все методы**, чтобы включить
+неэкспортные методы и методы форм. Нажмите **Проверить** рядом с каждым списком
+папок. Сохраните настройки, перезапустите EDT и нажмите **Начать индексацию**.
+Когда в статусе появится **Готов**, проверьте счётчики документации и тестов.
+
 ## Настройки диагностик BSL LS
 
 Для общих правил нескольких конфигураций используйте **один** файл, например
