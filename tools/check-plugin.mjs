@@ -232,7 +232,7 @@ for (const name of ['spawn','spawnSync','exec','execSync','execFile','execFileSy
         assert.ok(tools.length);
         if (name === "1c-ai-settings") {
           const app = tools.find(tool => tool.name === "settings.open");
-          assert.equal(app.title, "Настройки");
+          assert.equal(app.title, manifest.interface.displayName);
           assert.deepEqual(app._meta["openai/ui"].entrypoints, [{ type: "global" }]);
           assert.equal(initialized.capabilities.extensions?.["openai/settings"], undefined);
           assert.equal(initialized.capabilities.experimental?.["openai/settings"], undefined);

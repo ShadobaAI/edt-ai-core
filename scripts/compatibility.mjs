@@ -1,6 +1,8 @@
 import fs from "node:fs";
 import { ConfigError } from "./project_paths.mjs";
-export const core_version = JSON.parse(fs.readFileSync(new URL("../plugin.json", import.meta.url), "utf8")).version;
+const manifest = JSON.parse(fs.readFileSync(new URL("../plugin.json", import.meta.url), "utf8"));
+export const core_version = manifest.version;
+export const core_display_name = manifest.extensions["com.openai"].interface.displayName;
 const tuple = text => text.split(".").map(Number);
 const compare = (a, b) => { for (let i = 0; i < 3; i++) if (a[i] !== b[i]) return Math.sign(a[i] - b[i]); return 0; };
 export function satisfies_core(range, version = core_version) {
