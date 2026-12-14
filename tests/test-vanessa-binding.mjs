@@ -11,7 +11,7 @@ import { launch, stop_child } from "../scripts/processes.mjs";
 import { ROOT } from "./helpers.mjs";
 import { WORKFLOW_ACTIONS } from "../scripts/knowledge.mjs";
 import { check_schema } from "../scripts/common.mjs";
-import { loadProfile } from "../vanessa/profile.mjs";
+import { loadProfile, startArguments } from "../vanessa/profile.mjs";
 import { SettingsBackend } from "../scripts/settings_backend.mjs";
 function binding(t) {
   const f = fixture(t),
@@ -128,6 +128,53 @@ test("Vanessa client selection is validated and bound to authorization scope", (
   assert.doesNotThrow(() => runtime_profile(f.root));
   assert.equal(success(f.invoke("describe", args)).scope.includes('"clientName":"TestClient"'), true);
 });
+test("Vanessa permits empty or omitted login and password independently of the client profile name", t => {
+  const f = binding(t);
+  for (const [user, switches] of [
+    [{ interface: "taxi", name: "", password: "" }, []],
+    [{ interface: "taxi" }, []],
+    [{ interface: "taxi", name: "Operator" }, ["/N", "Operator"]],
+    [{ interface: "taxi", name: "Operator", password: "" }, ["/N", "Operator"]],
+    [{ interface: "taxi", name: "Operator", password: "example" }, ["/N", "Operator", "/P", "example"]],
+  ]) {
+    f.raw.manager.user = user;
+    f.raw.users.TestClient = user;
+    f.save();
+    runtime_profile(f.root);
+    const profile = loadProfile(f.file), args = startArguments(profile);
+    assert.equal(profile.client.name, "TestClient");
+    assert.equal(profile.client.user.name, user.name ?? "");
+    assert.equal(profile.client.user.password, user.password ?? "");
+    assert.ok(args.includes("/iTaxi"));
+    assert.deepEqual(args.slice(args.indexOf("/IBConnectionString") + 2, args.indexOf("/Execute")), switches);
+  }
+  delete f.raw.manager.user;
+  f.save();
+  runtime_profile(f.root);
+  const args = startArguments(loadProfile(f.file));
+  assert.ok(args.includes("/iTaxi"));
+  assert.ok(!args.includes("/N") && !args.includes("/P"));
+});
+
+test("Vanessa rejects orphan passwords and malformed manager or client credentials", t => {
+  const f = binding(t);
+  for (const user of [
+    { interface: "taxi", password: "orphan" }, { interface: "taxi", name: "", password: "orphan" },
+    { interface: "taxi", name: "   " }, { interface: "taxi", name: null },
+    { interface: "taxi", password: null }, { interface: "taxi", name: "User", password: "bad\nvalue" },
+    { interface: "itdi" }, {}, null,
+  ]) {
+    for (const [target, key] of [[f.raw.manager, "user"], [f.raw.users, "TestClient"]]) {
+      const previous = target[key];
+      target[key] = user;
+      f.save();
+      assert.throws(() => check_schema(f.raw, "vanessa-runtime.schema.json"));
+      assert.throws(() => loadProfile(f.file));
+      target[key] = previous;
+    }
+  }
+});
+
 test("documented local Vanessa profile is valid and selects both clients", t => {
   const f = binding(t);
   const docs = fs.readFileSync(path.join(ROOT, "docs/PROFILES.md"), "utf8");

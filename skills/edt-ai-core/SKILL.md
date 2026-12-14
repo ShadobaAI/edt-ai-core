@@ -146,13 +146,14 @@ When asked to open settings from a chat, call settings.profile with the known
 directory of this chat as projectRoot, even if settings.inspect already ran.
 This carries scope into the form when its app calls use a separate MCP connection.
 Never use the latest history/log entry as evidence of the current chat's directory.
-It opens the same
-form scoped to this project, without a profile chooser; its thread entrypoint
-is “Настройки проекта”. The app-only settings.open global entrypoint opens the
-full “Настройки” workspace with the user's profile list through Open plugin or
-app navigation. This is the full settings interface; there is no separate
-structured-settings section on the plugin-details page. Removing that section
-does not remove the global entrypoint or the chat's project settings.
+The thread entrypoint “Настройки проекта” opens the form for this project
+without a profile chooser. The app-only global entrypoint settings.open
+uses the plugin display name in the sidebar (“1C AI Core” or “1C AI Core Preview”).
+It opens the full settings interface with the user's profile list, also
+available through Open plugin.
+There is no separate structured-settings section on the plugin-details page.
+Removing that section does not remove the global entrypoint or the chat's
+project settings.
 If the app is absent, check discovery; do not claim
 that chat is the only interface or that a successful tool call proves rendering.
 Both interfaces share scope and backend. Skill switches belong to Codex.

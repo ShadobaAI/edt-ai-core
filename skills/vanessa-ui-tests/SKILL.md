@@ -79,8 +79,10 @@ These steps apply only to selected runtime operations, not as mandatory setup fo
 design/review/offline authoring.
 
 1. Read the feature and expected business result. Check actual manager environment,
-   exact TestClient base, VanessaExt/VAExtension, versions, idle/execution/recording
-   state and session ownership. Do not interrupt others' work. Apply shared
+   exact TestClient base, enabled VanessaExt, a single active VAExtension,
+   runtime versions, idle/execution/recording state and session ownership.
+   Extension versions are informational and may be absent.
+   Do not interrupt others' work. Apply shared
    [action policy](../1c-routing/references/action-policy.md) to launch and data effects.
 2. For research/recording investigate needed UI/fixtures through form analysis and
    internal element names. Start recording before target actions only with

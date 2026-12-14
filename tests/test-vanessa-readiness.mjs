@@ -9,7 +9,7 @@ import { parseClientIdentity, parseClientLaunch, parseProcesses, parseProfiles, 
 import { runFeature } from "../vanessa/run.mjs";
 
 const trustedManager = { verifyManager: () => true };
-function runtime(t, { fileBase = false } = {}) {
+function runtime(t, { fileBase = false, extensions = wire.extensions } = {}) {
   const f = fixture(t), basePath = path.join(f.root, "database"), alias = path.join(f.root, "database-alias");
   fs.mkdirSync(basePath);
   fs.symlinkSync(basePath, alias, process.platform === "win32" ? "junction" : "dir");
@@ -41,7 +41,7 @@ function runtime(t, { fileBase = false } = {}) {
     if (args.name === "manage_test_client_profiles") return wire.response(switched ? otherProfile : selectedProfile);
     if (args.name === "get_vanessa_automation_state") return stateOverride || (switched ? rewrite(wire.connectedState, text => text.replaceAll("TestClient", "OtherClient")) : wire.connectedState);
     if (args.name === "get_environment_data") return wire.environment;
-    if (args.name === "get_extension_list") return wire.extensions;
+    if (args.name === "get_extension_list") return extensions;
     if (args.name === "get_editor_state") {
       if (!args.arguments.includeContent) return wire.editor;
       onEditorContent();
@@ -59,6 +59,48 @@ function runtime(t, { fileBase = false } = {}) {
     setScenario: value => { editorScenario = value; }, setState: value => { stateOverride = value; },
     changeIdentity: value => { created = value; }, changeBinding: value => { binding = value; } };
 }
+
+test("blank versions on other extensions do not block VAExtension readiness", async t => {
+  const text = wire.extensions.content[0].text
+    .replaceAll("| Версия | 9.9.9.9 |", "| Версия |  |")
+    .replace("| Версия | 1.41 |", "| Версия | 1.43 |");
+  const f = runtime(t, { extensions: wire.response(text) });
+  const result = await inspectSession(f.profile, f.client, f.tools, f.contract);
+  assert.equal(result.status, "ready", result.reason);
+  assert.equal(result.vaExtensionVersion, "1.43");
+});
+
+test("an active VAExtension without version information is ready with an unknown version", async t => {
+  const text = wire.extensions.content[0].text;
+  for (const list of [text.replace("| Версия | 1.41 |", "| Версия |  |"), text.replace(/^\| Версия \| .*\n/gm, "")]) {
+    const f = runtime(t, { extensions: wire.response(list) });
+    const result = await inspectSession(f.profile, f.client, f.tools, f.contract);
+    assert.equal(result.status, "ready", result.reason);
+    assert.equal(result.vaExtensionVersion, null);
+  }
+});
+
+test("readiness still requires exactly one active VAExtension", async t => {
+  const text = wire.extensions.content[0].text;
+  for (const [name, list] of [
+    ["inactive", text.replaceAll("| Активно | да |", "| Активно | нет |")],
+    ["missing", text.replaceAll("VAExtension", "OtherExtension")],
+    ["duplicate", text.replaceAll("ApplicationExtension", "VAExtension")],
+  ]) {
+    const f = runtime(t, { extensions: wire.response(list) });
+    const result = await inspectSession(f.profile, f.client, f.tools, f.contract);
+    assert.equal(result.reason, "active_vaextension_not_verified", name);
+  }
+});
+
+test("invalid extension activity or repeated fields leave the list unverified", async t => {
+  const text = wire.extensions.content[0].text;
+  for (const list of [text.replace("| Активно | да |", "| Активно | ? |"), text.replace("| Версия | 1.41 |", "| Версия |  |\n| Версия | 1.41 |")]) {
+    const f = runtime(t, { extensions: wire.response(list) });
+    const result = await inspectSession(f.profile, f.client, f.tools, f.contract);
+    assert.equal(result.reason, "extensions_response_contract_unverified");
+  }
+});
 
 test("TCP binding distinguishes clients even when launch users or bases are ambiguous", async t => {
   const f = runtime(t);
@@ -276,9 +318,14 @@ test("an abbreviated editor state after selection blocks scenario execution", as
   assert.equal(result.reason,"session_state_response_contract_unverified");assert.equal(f.calls.includes("run_scenario"),false);
 });
 
-test("setup creates the selected profile before connecting", async t => {
+for (const [mode, name, password, parameters] of [
+  ["with credentials", "FixtureUser", "FixturePassword", '/iTaxi /N"FixtureUser" /P"FixturePassword"'],
+  ["with just a login", "FixtureUser", "", '/iTaxi /N"FixtureUser"'],
+  ["without credentials", "", "", "/iTaxi"],
+]) test(`setup creates the selected profile ${mode} before connecting`, async t => {
   const f=runtime(t);let created=false,connected=false;const mutations=[];
-  f.profile.client.user = { name: "FixtureUser", password: "FixturePassword", interface: "taxi" };
+  f.profile.client.user = { name, password, interface: "taxi" };
+  if (!name) f.changeProcesses(text => text.replace(' /N"FixtureUser"', ''));
   assert.deepEqual(parseProfiles(wire.emptyProfiles),[]);
   assert.equal(parseProfiles(wire.response(wire.emptyProfiles.content[0].text+"\n## Профиль: unexpected")),null);
   assert.equal(parseProfiles(wire.response("# Список профилей клиентов тестирования\n\nПрофили не настроены.")),null);
@@ -287,7 +334,7 @@ test("setup creates the selected profile before connecting", async t => {
       if(args.arguments.action!=="get_list"){mutations.push(args.arguments);created=true;return wire.response("created");}
       if(!created)return wire.emptyProfiles;
       const selected=wire.profiles.content[0].text.replaceAll("ExistingClient","TestClient")
-        .replace('/N"FixtureUser"','/iTaxi /N"FixtureUser" /P"FixturePassword"').replace("| PID | 0 |","| PID | 19968 |")
+        .replace('/N"FixtureUser"',mutations[0].additional_parameters).replace("| PID | 0 |","| PID | 19968 |")
         .replace("❌ не подключен",connected?"✅ подключен":"❌ не подключен");
       return wire.response(selected);
     }
@@ -299,7 +346,7 @@ test("setup creates the selected profile before connecting", async t => {
   assert.equal(result.status,"ready");assert.equal(result.authenticatedUser,"unverified");
   assert.equal(mutations[0].action,"add"); assert.equal(mutations[0].name,"TestClient");
   assert.equal(mutations[0].infobase_path, 'Srvr="localhost";Ref="ui-demo";');
-  assert.equal(mutations[0].additional_parameters, '/iTaxi /N"FixtureUser" /P"FixturePassword"');
+  assert.equal(mutations[0].additional_parameters, parameters);
   assert.equal(mutations[0].client_type, "Тонкий");
   assert.deepEqual(mutations[1],{action:"connect",profileName:"TestClient"});
   assert.equal(JSON.stringify(result).includes("FixturePassword"),false);

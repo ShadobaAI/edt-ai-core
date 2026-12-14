@@ -21,7 +21,7 @@ const technicalText = {
   "skills/1c-code-index/SKILL.md": ["`Если`"],
   "skills/yaxunit-tests/SKILL.md": ["`ЮТест.Данные()`", "`ЮТПодражатель`"],
   "skills/vanessa-ui-tests/references/cli-workflow.md": ["“Перейти в Vanessa Editor”"],
-  "skills/edt-ai-core/SKILL.md": ["“Настройки проекта”", "“Настройки”"],
+  "skills/edt-ai-core/SKILL.md": ["“Настройки проекта”"],
 };
 
 test("every skill instruction is English and user-facing skill metadata is Russian", () => {

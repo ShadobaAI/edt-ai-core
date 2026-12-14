@@ -79,16 +79,18 @@ export function parseProfile(raw, file, clientName) {
   if (Object.hasOwn(raw.runtime, "epf") === Object.hasOwn(raw.runtime, "navigationUrl") || (Object.hasOwn(raw.runtime, "navigationUrl") && Object.hasOwn(raw.runtime, "manifest"))) fail("Для запуска требуется ровно один вариант: EPF или встроенный navigationUrl");
   for (const key of ["epf", "navigationUrl", "paramsFile", "manifest"]) if (Object.hasOwn(raw.runtime, key)) text(raw.runtime[key], `runtime ${key}`);
   if (raw.runtime.navigationUrl && !/^e1cib\/app\/[^\s;"\x00-\x1f]+$/i.test(raw.runtime.navigationUrl)) fail("Некорректный navigationUrl встроенного запуска");
-  const parseUser = value => {
+  const parseUser = (value = { interface: "taxi" }) => {
     object(value, ["name", "password", "interface"], "user");
-    text(value.name, "user name");
-    if (typeof value.password !== "string" || /[\x00-\x1f]/.test(value.password)) fail("Некорректный пароль пользователя");
+    const { name = "", password = "" } = value;
+    if (name !== "") text(name, "user name");
+    if (typeof password !== "string" || /[\x00-\x1f]/.test(password)) fail("Некорректный пароль пользователя");
+    if (password && !name) fail("Для входа с паролем укажите имя пользователя");
     if (value.interface !== "taxi") fail("Неподдерживаемый интерфейс; требуется taxi");
-    return { name: value.name, password: value.password, interface: value.interface };
+    return { name, password, interface: value.interface };
   };
   object(raw.manager, ["infobase", "user"], "manager");
   const managerUser = parseUser(raw.manager.user);
-  if (!raw.users || typeof raw.users !== "object" || Array.isArray(raw.users) || !Object.keys(raw.users).length) fail("Требуется список пользователей");
+  if (!raw.users || typeof raw.users !== "object" || Array.isArray(raw.users) || !Object.keys(raw.users).length) fail("Требуется хотя бы один профиль клиента");
   const applicationBase = infobase(raw.infobase);
   const clients = Object.entries(raw.users).map(([name, value]) => {
     const user = parseUser(value);
@@ -118,12 +120,18 @@ export function connectionString(base) {
   }
   return `Srvr="${base.server}";Ref="${base.database}";`;
 }
+export function loginOptions({ name, password }) {
+  const options = [];
+  if (name) options.push(["/N", name]);
+  if (password) options.push(["/P", password]);
+  return options;
+}
 export function startArguments(profile, _env = process.env, { startupLog = path.join(profile.stateDir, `startup-${randomUUID()}.log`) } = {}) {
   const paramsFile = path.join(profile.stateDir, "interactive.json");
   if ([paramsFile, profile.projectRoot].some(value => /[;"\r\n]/.test(value))) fail("Недопустимые символы в пути запуска");
   const command = ["runMcp", `mcpPort=${profile.mcp.port}`, "UseEditor", `WorkspaceRoot=${profile.projectRoot}`, `VAParams=${paramsFile}`];
   return ["ENTERPRISE", "/TESTMANAGER", profile.manager.user.interface === "taxi" ? "/iTaxi" : fail("Неподдерживаемый интерфейс менеджера"), "/IBConnectionString", connectionString(profile.manager.infobase),
-    "/N", profile.manager.user.name, "/P", profile.manager.user.password,
+    ...loginOptions(profile.manager.user).flat(),
     ...(profile.runtime.epf ? ["/Execute", profile.runtime.epf] : ["/URL", profile.runtime.navigationUrl]), "/Out", startupLog, "/C", command.join(";")];
 }
 

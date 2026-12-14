@@ -454,15 +454,17 @@ test("one global Settings app opens after discovery falls back to initialize wit
   const tools = (await client.request("tools/list")).tools;
   assert.equal(tools.some(tool => ["settings.native_read", "settings.manage"].includes(tool.name)), false);
   const action = tools.find(tool => tool.name === "settings.open");
-  assert.equal(action.title, "Настройки");
+  assert.equal(action.title, "1C AI Core");
   assert.deepEqual(tools.filter(tool => tool._meta?.["openai/ui"]?.entrypoints?.some(entry => entry.type === "global")).map(tool => tool.name), [action.name]);
   assert.deepEqual(action._meta["openai/ui"].entrypoints, [{ type: "global" }]);
   assert.deepEqual(action._meta.ui.visibility, ["app"]);
-  assert.deepEqual(tools.find(tool => tool.name === "settings.profile")._meta["openai/ui"].entrypoints, [{ type: "thread" }]);
+  const projectAction = tools.find(tool => tool.name === "settings.profile");
+  assert.equal(projectAction.title, "Настройки проекта");
+  assert.deepEqual(projectAction._meta["openai/ui"].entrypoints, [{ type: "thread" }]);
   assert.deepEqual(action.inputSchema.properties, {});
   assert.deepEqual(tools.filter(tool => tool._meta?.ui?.resourceUri).map(tool => tool.name).sort(),
     ["settings.export", "settings.import", "settings.open", "settings.profile"]);
-  assert.match(tools.find(tool => tool.name === "settings.profile").description, /only on an explicit user request/);
+  assert.match(projectAction.description, /only on an explicit user request/);
   const entry = await client.call(action.name, {}), opened = entry.structuredContent;
   assert.equal(opened.mode, "profile");
   assert.equal(opened.navigation, "profiles");
