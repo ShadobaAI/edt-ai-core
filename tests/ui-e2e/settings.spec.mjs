@@ -45,14 +45,14 @@ test("edits the local Vanessa profile through grouped fields and reviews the lau
   await app.getByRole("button", { name: "Открыть настройки Vanessa" }).click();
   await app.locator("#vanessaProfileLoad").click();
   await expect(app.getByText("Менеджер тестирования", { exact: true })).toBeVisible();
-  await expect(app.getByText("Пользователи тестового клиента", { exact: true })).toBeVisible();
+  await expect(app.getByText("Профили тестового клиента", { exact: true })).toBeVisible();
   await expect(app.getByLabel("Менеджер: пароль")).toHaveAttribute("type", "password");
   await app.getByLabel("Идентификатор профиля").fill("edited-profile");
   await app.getByLabel("Имя нового профиля клиента").fill("Operator");
-  await app.getByRole("button", { name: "Добавить пользователя" }).click();
+  await app.getByRole("button", { name: "Добавить профиль клиента" }).click();
   await app.getByLabel("Operator: пользователь").fill("Оператор");
   await app.getByLabel("Operator: пароль").fill("another-private-secret");
-  await app.getByRole("button", { name: "Переместить пользователя Operator вверх" }).click();
+  await app.getByRole("button", { name: "Переместить профиль клиента Operator вверх" }).click();
   await page.setViewportSize({ width: 480, height: 900 });
   expect(await app.locator("#testingDialog").evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
   await app.locator("#vanessaProfileSave").click();
@@ -77,6 +77,49 @@ test("edits the local Vanessa profile through grouped fields and reviews the lau
   expect(start.arguments.expectedRevision).toMatch(/^[a-f0-9]{64}$/);
 });
 
+test("saves Vanessa without manager or client credentials and keeps the selected profile", async ({ page }) => {
+  const file = seedVanessa(), saved = () => JSON.parse(fs.readFileSync(file, "utf8"));
+  await page.reload();
+  const app = page.frameLocator("#app");
+  await app.getByRole("button", { name: "Открыть настройки Vanessa" }).click();
+  await app.locator("#vanessaProfileLoad").click();
+  for (const title of ["Менеджер", "TestClient"]) {
+    for (const field of ["пользователь", "пароль"]) {
+      const input = app.getByLabel(title + ": " + field, { exact: true });
+      await expect(input.locator("..")).toContainText("(необязательно)");
+      await input.clear();
+    }
+  }
+  await app.locator("#vanessaProfileSave").click();
+  await expect.poll(() => saved().manager.user).toEqual({ interface: "taxi" });
+  expect(saved().users).toEqual({ TestClient: { interface: "taxi" } });
+  await app.locator("#vanessaStartButton").click();
+  await expect(app.locator("#vanessaStartConfirm")).toBeVisible();
+  await app.locator("#vanessaStartCancel").click();
+  expect(host.calls.some(call => call.name === "settings.vanessa_start")).toBe(false);
+});
+
+test("edits Vanessa with no manager user block and a login-free client", async ({ page }) => {
+  const file = seedVanessa(), profile = JSON.parse(fs.readFileSync(file, "utf8"));
+  delete profile.manager.user;
+  profile.users.TestClient = { interface: "taxi" };
+  fs.writeFileSync(file, JSON.stringify(profile));
+  await page.reload();
+  const app = page.frameLocator("#app");
+  await app.getByRole("button", { name: "Открыть настройки Vanessa" }).click();
+  await app.locator("#vanessaProfileLoad").click();
+  await expect(app.getByLabel("Менеджер: интерфейс")).toHaveValue("taxi");
+  await app.getByLabel("Имя нового профиля клиента").fill("NoLogin");
+  await app.getByRole("button", { name: "Добавить профиль клиента" }).click();
+  await app.locator("#vanessaProfileSave").click();
+  await expect.poll(() => JSON.parse(fs.readFileSync(file, "utf8")).users.NoLogin).toEqual({ interface: "taxi" });
+  expect(JSON.parse(fs.readFileSync(file, "utf8")).manager).toEqual(profile.manager);
+  await app.getByLabel("Менеджер: пользователь").fill("Operator");
+  await app.locator("#vanessaProfileSave").click();
+  await expect.poll(() => JSON.parse(fs.readFileSync(file, "utf8")).manager.user).toEqual({ name: "Operator", interface: "taxi" });
+  expect(JSON.parse(fs.readFileSync(file, "utf8")).users).toEqual({ ...profile.users, NoLogin: { interface: "taxi" } });
+});
+
 test("keeps keyboard focus through Vanessa field and client changes", async ({ page }) => {
   seedVanessa();
   await page.reload();
@@ -96,15 +139,15 @@ test("keeps keyboard focus through Vanessa field and client changes", async ({ p
   await base.press("Tab");
   await expect(app.getByLabel("База менеджера: путь", { exact: true })).toBeFocused();
 
-  await expect(app.getByRole("button", { name: "Удалить пользователя TestClient", exact: true })).toBeDisabled();
+  await expect(app.getByRole("button", { name: "Удалить профиль клиента TestClient", exact: true })).toBeDisabled();
   await app.getByLabel("Имя нового профиля клиента").fill("Operator");
-  await app.getByRole("button", { name: "Добавить пользователя", exact: true }).click();
+  await app.getByRole("button", { name: "Добавить профиль клиента", exact: true }).click();
   await expect(app.getByLabel("Operator: пользователь", { exact: true })).toBeFocused();
-  await app.getByRole("button", { name: "Переместить пользователя Operator вверх", exact: true }).click();
+  await app.getByRole("button", { name: "Переместить профиль клиента Operator вверх", exact: true }).click();
   await expect(app.getByLabel("Operator: пользователь", { exact: true })).toBeFocused();
-  await app.getByRole("button", { name: "Удалить пользователя Operator", exact: true }).click();
+  await app.getByRole("button", { name: "Удалить профиль клиента Operator", exact: true }).click();
   await expect(app.getByLabel("TestClient: пользователь", { exact: true })).toBeFocused();
-  await expect(app.getByRole("button", { name: "Удалить пользователя TestClient", exact: true })).toBeDisabled();
+  await expect(app.getByRole("button", { name: "Удалить профиль клиента TestClient", exact: true })).toBeDisabled();
   await app.locator("#vanessaProfileDiscard").click();
   await expect(app.getByLabel("Идентификатор профиля", { exact: true })).toBeFocused();
   expect(host.calls.some(call => call.name === "settings.vanessa_save")).toBe(false);
@@ -122,7 +165,7 @@ test("fits long Vanessa client names on a narrow viewport", async ({ page }) => 
   await app.locator("#vanessaProfileLoad").click();
   await expect(app.getByLabel(name + ": пользователь", { exact: true })).toBeVisible();
   expect(await app.locator("#testingDialog").evaluate(element => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
-  await app.getByRole("button", { name: "Удалить пользователя " + name, exact: true }).click();
+  await app.getByRole("button", { name: "Удалить профиль клиента " + name, exact: true }).click();
   await expect(app.getByLabel("TestClient: пользователь", { exact: true })).toBeFocused();
 });
 

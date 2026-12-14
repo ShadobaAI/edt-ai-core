@@ -153,8 +153,8 @@ export function parseExtensions(result) {
   for (const [index, section] of sections.entries()) {
     const fields = propertyTable(section[3]);
     const active = yesNo(fields?.["Активно"]);
-    if (Number(section[1]) !== index + 1 || !fields || fields["Имя"] !== section[2] || !fields["Версия"] || active === null) return null;
-    extensions.push({ name: fields["Имя"], version: fields["Версия"], active });
+    if (Number(section[1]) !== index + 1 || !fields || fields["Имя"] !== section[2] || active === null) return null;
+    extensions.push({ name: fields["Имя"], version: fields["Версия"] || null, active });
   }
   return extensions;
 }

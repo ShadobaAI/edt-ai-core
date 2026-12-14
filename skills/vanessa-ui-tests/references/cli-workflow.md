@@ -41,10 +41,12 @@ unavailable, ask the user whether to restart the manager or start MCP themselves
 An unknown launch outcome or unverified ownership remains blocked.
 Select an initial TestClient with `--client NAME` on both `describe` and the
 action; without it the first entry in JavaScript property enumeration order is used
-(integer keys precede other keys in ascending order). All named users share the
-configured application `infobase`. `setup` creates or updates the selected
-Vanessa client profile using its stored credentials, then connects it; `connect`
-uses an existing profile. `setup` requires a manager owned by the local profile
+(integer keys precede other keys in ascending order). The required client profile
+name is independent of the optional 1C login. Both manager and client can use
+empty credentials. All clients share the configured application `infobase`.
+`setup` creates or updates the selected Vanessa client profile using any
+configured credentials, then connects it. `connect` uses an existing profile.
+`setup` requires a manager owned by the local profile
 and verifies each MCP socket before sending credentials. It sets the client to
 thin; `connect` accepts thin or thick clients. The manager can use a different
 infobase.

@@ -37,7 +37,7 @@ function snapshot(root) {
 }
 
 function initial(root, { config, file }) {
-  const base = path.dirname(file), user = () => ({ name: "", password: "", interface: "taxi" });
+  const base = path.dirname(file), user = () => ({ interface: "taxi" });
   return { version: 1, id: "ui-tests", projectRoot: relative(base, root), platform: "", runtime: { epf: "" },
     manager: { infobase: { type: "server", server: "localhost", database: "" }, user: user() },
     infobase: { type: "server", server: "localhost", database: "" }, users: { TestClient: user() },

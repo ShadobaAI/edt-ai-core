@@ -84,10 +84,7 @@
     "manager": {
       "type": "object",
       "additionalProperties": false,
-      "required": [
-        "infobase",
-        "user"
-      ],
+      "required": ["infobase"],
       "properties": {
         "infobase": {
           "$ref": "#/$defs/infobase"
@@ -151,7 +148,18 @@
     }
   },
   "$defs": {
-    "user": { "type": "object", "additionalProperties": false, "required": ["name", "password", "interface"], "properties": { "name": { "$ref": "#/$defs/path" }, "password": { "type": "string", "pattern": "^[^\\u0000-\\u001f]*$" }, "interface": { "const": "taxi" } } },
+    "user": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["interface"],
+      "properties": {
+        "name": { "type": "string", "pattern": "^(?!\\s+$)[^\\u0000-\\u001f]*$" },
+        "password": { "type": "string", "pattern": "^[^\\u0000-\\u001f]*$" },
+        "interface": { "const": "taxi" }
+      },
+      "if": { "required": ["password"], "properties": { "password": { "minLength": 1 } } },
+      "then": { "required": ["name"], "properties": { "name": { "minLength": 1 } } }
+    },
     "path": {
       "type": "string",
       "minLength": 1,

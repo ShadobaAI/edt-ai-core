@@ -7,7 +7,7 @@ import { windows_process_identity, windows_testclient_binding } from "../scripts
 import { callTool, redact } from "./mcp.mjs";
 import { invalidateObservedIdle } from "./recording.mjs";
 import { runtimeContract, platformTokens } from "./runtime-contract.mjs";
-import { connectionString, fail } from "./profile.mjs";
+import { connectionString, fail, loginOptions } from "./profile.mjs";
 export { runtimeContract } from "./runtime-contract.mjs";
 
 // Runtime-specific parsers are deliberately separate from orchestration. They must be
@@ -165,7 +165,7 @@ export async function inspectSession(profile, client, tools, contract = runtimeC
   const extensions = contract.extensions(extensionResponse);
   if (!Array.isArray(extensions)) return unverified("extensions_response_contract_unverified", evidence);
   const extension = extensions.filter(item => item.name === "VAExtension");
-  if (extension.length !== 1 || extension[0].active !== true || typeof extension[0].version !== "string" || !extension[0].version) return error("active_vaextension_not_verified");
+  if (extension.length !== 1 || extension[0].active !== true) return error("active_vaextension_not_verified");
   // These are separate MCP calls, so do not accept a profile snapshot obtained
   // before an external switch during process or extension discovery.
   const finalStateResponse = await callTool(client, tools, "get_vanessa_automation_state", {});
@@ -281,7 +281,8 @@ async function setupManagedProfile(profile, client, tools, contract, onMutation,
   const { user } = profile.client;
   const clientInterface = user.interface === "taxi" ? "/iTaxi" : fail("Неподдерживаемый интерфейс клиента");
   const args = { action: first.existing ? "edit" : "add", name: profile.client.name, infobase_path: connectionString(profile.client.infobase),
-    additional_parameters: `${clientInterface} /N${quote(user.name)} /P${quote(user.password)}`, client_type: "Тонкий", computer_name: profile.client.computerName };
+    additional_parameters: [clientInterface, ...loginOptions(user).map(([key, value]) => key + quote(value))].join(" "),
+    client_type: "Тонкий", computer_name: profile.client.computerName };
   if (!await managerVerified()) return unverified("manager_binding_unverified");
   let dispatched = false;
   try {
